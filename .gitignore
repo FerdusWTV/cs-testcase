@@ -1,0 +1,12 @@
+# Credentials — never commit
+.env
+*.env
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Local run artifacts
+*.log
+results/
