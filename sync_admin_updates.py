@@ -1,4 +1,4 @@
-"""Push the September 2026 Admin Panel cases into TestRail (Connect Studio, suite 7).
+"""Push an Admin Panel case drop into TestRail (Connect Studio, suite 7).
 
 Idempotent: sections are resolved by their full path and reused when they already
 exist, and cases are matched on (section, title) so a re-run updates the steps
@@ -6,13 +6,14 @@ rather than creating a duplicate.
 
     .\\venv\\Scripts\\python cs-testcase\\sync_admin_updates.py --dry-run
     .\\venv\\Scripts\\python cs-testcase\\sync_admin_updates.py
+    .\\venv\\Scripts\\python cs-testcase\\sync_admin_updates.py --cases admin_october_cases
 """
 
 import argparse
+import importlib
 import sys
 from html import escape
 
-from admin_updates_cases import CASES, SUITE_ID
 from testrail_client import TestRailClient
 
 # Matches the rest of the Admin Panel suite: Test Case (Text) template, Other
@@ -30,7 +31,7 @@ def to_html(text):
     return "".join(f"<p>{escape(line)}</p>" for line in lines)
 
 
-def resolve_sections(client, dry_run):
+def resolve_sections(client, CASES, SUITE_ID, dry_run):
     """Return {path tuple: section_id}, creating any missing level of the path."""
     existing = client.get_sections(project_id=2, suite_id=SUITE_ID)
     by_parent_name = {(s.get("parent_id"), s["name"]): s["id"] for s in existing}
@@ -66,14 +67,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true",
                         help="print what would be created or updated, change nothing")
+    parser.add_argument("--cases", default="admin_updates_cases",
+                        help="module holding CASES and SUITE_ID (default: admin_updates_cases)")
     args = parser.parse_args()
+    module = importlib.import_module(args.cases)
+    CASES, SUITE_ID = module.CASES, module.SUITE_ID
 
     client = TestRailClient()
     total = sum(len(v) for v in CASES.values())
     print(f"Admin Panel sync — suite {SUITE_ID}, {total} case(s) defined"
           f"{' (dry run)' if args.dry_run else ''}\n")
 
-    sections = resolve_sections(client, args.dry_run)
+    sections = resolve_sections(client, CASES, SUITE_ID, args.dry_run)
 
     # (section_id, lower-cased title) -> case, so a re-run updates in place.
     existing_cases = {
