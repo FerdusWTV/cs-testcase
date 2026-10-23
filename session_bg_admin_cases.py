@@ -1,22 +1,28 @@
 """Admin Panel cases for the Sessions Page Background options (Connect Studio, suite 7).
 
-Source: wtv.sharestudio2.0 branch `session-bg-new` (b8b868b6, 1f8726e0), not yet
-merged to develop. Branding gets a Disable / Color / Image choice for the sessions
-page background instead of the always-visible image upload from CONST-2297.
-Only the chosen option's value is kept: the payload carries
-disableSessionBackgroundColorAndImage, sessionsPageBackgroundColor (colour only)
-and sessionsPageBackgroundImage (cleared unless Image).
+Source: wtv.sharestudio2.0 develop (b8b868b6, 1f8726e0, 14af8726, 11d28618, merged
+via PR #967 on 2026-10-23). Branding offers Image or Disable for the
+sessions page background; the Color option was removed in 11d28618. The payload
+carries sessionsPageBackgroundType (0 disable, 2 image),
+disableSessionBackgroundColorAndImage (true for 0) and sessionsPageBackgroundColor,
+which is always null. The image file is only sent for Image when a new file was
+picked. On load a saved type 0/2 is kept; a legacy type 1 or the disable flag
+opens as Disable; with no type a stored image opens as Image.
 
-When the branch merges, retire the develop-era case 'Check the Sessions Page
-Background Image upload is shown' under Branding & Asset Section, because the drop
-zone is now only shown for the Image option.
+The first drop of this module (Disable / Color / Image) is in TestRail as cases
+1169-1190. RENAMES maps the Color-era titles onto their replacements so the sync
+updates those cases in place instead of leaving them stale.
+
+Case 1032 'Check the Sessions Page Background Image upload is shown' (Branding &
+Asset Section, from CONST-2297) was rewritten by ID on 2026-10-23 to point here,
+since the drop zone is now only shown for the Image option.
 
 Run `sync_admin_updates.py --cases session_bg_admin_cases`.
 """
 
 SUITE_ID = 7
 
-BRANCH = "Build from branch session-bg-new (not yet on develop)."
+BRANCH = "Build from develop (PR #967 or later)."
 
 # Section path (tuple, top level first) -> [(title, preconditions, steps, expected)]
 CASES = {
@@ -25,23 +31,27 @@ CASES = {
         ("Check the sessions page background options",
          f"{BRANCH} The Branding step of Create Portal is open for a new portal.",
          "1. Find the 'Sessions Page Background' field.",
-         "Disable, Color and Image are offered as a button group and Disable is selected by default; no colour picker or drop zone is shown."),
-        ("Check selecting Color shows the colour picker",
+         "Image and Disable are offered as a button group and Disable is selected by default; no drop zone is shown."),
+        ("Check the Color option is no longer offered",
          f"{BRANCH} The Branding step is open.",
-         "1. Select Color under Sessions Page Background.",
-         "A 'Background colour' field is shown with #ffffff preselected and no image drop zone."),
+         "1. Inspect the Sessions Page Background options.",
+         "Only Image and Disable are offered; there is no Color option and no 'Background colour' picker anywhere in the field."),
         ("Check selecting Image shows the drop zone",
          f"{BRANCH} The Branding step is open.",
          "1. Select Image under Sessions Page Background.",
-         "An image drop zone is shown and no colour picker is shown."),
-        ("Check saving a sessions page background colour",
-         f"{BRANCH} The Branding step is open; browser network tab is open.",
-         "1. Select Color and pick #123456.\n2. Click Save & Next.\n3. Inspect the branding request.",
-         "The request carries disableSessionBackgroundColorAndImage=false, sessionsPageBackgroundColor='#123456' and sessionsPageBackgroundImage=null, and the branding is saved."),
+         "An image drop zone is shown below the option group."),
+        ("Check selecting Disable hides the drop zone",
+         f"{BRANCH} Image is selected under Sessions Page Background.",
+         "1. Select Disable.",
+         "The drop zone and any image preview are hidden."),
         ("Check saving a sessions page background image",
-         f"{BRANCH} The Branding step is open; browser network tab is open.",
+         f"{BRANCH} The Branding step is open for an existing portal; browser network tab is open.",
          "1. Select Image and upload a JPG or PNG under 1 MB.\n2. Click Save & Next.\n3. Inspect the branding request.",
-         "The image is sent as the sessionsPageBackgroundImage file, disableSessionBackgroundColorAndImage=false and sessionsPageBackgroundColor=null."),
+         "The image is sent as the sessionsPageBackgroundImage file and the data carries sessionsPageBackgroundType=2, disableSessionBackgroundColorAndImage=false and sessionsPageBackgroundColor=null."),
+        ("Check creating a portal with a sessions page background image",
+         f"{BRANCH} Create Portal is open for a new portal; browser network tab is open.",
+         "1. Fill the required branding fields.\n2. Select Image under Sessions Page Background and upload a valid image.\n3. Click Save & Next and inspect the create branding request.",
+         "The create request carries the sessionsPageBackgroundImage file with sessionsPageBackgroundType=2, and the portal is created."),
         ("Check Image without an uploaded file is rejected",
          f"{BRANCH} The Branding step is open.",
          "1. Select Image and do not upload a file.\n2. Click Save & Next.",
@@ -50,34 +60,42 @@ CASES = {
          f"{BRANCH} The 'Required' error is shown under the sessions page background drop zone.",
          "1. Upload a valid image.",
          "The 'Required' error disappears."),
-        ("Check the Required error clears when switching option",
+        ("Check the Required error clears when switching to Disable",
          f"{BRANCH} The 'Required' error is shown under the sessions page background drop zone.",
-         "1. Select Color or Disable.",
-         "The error disappears and the branding can be saved."),
+         "1. Select Disable.\n2. Click Save & Next.",
+         "The error disappears and the branding is saved."),
         ("Check saving with Disable selected",
-         f"{BRANCH} A portal has a sessions page background colour saved.",
+         f"{BRANCH} A portal has a sessions page background image saved; browser network tab is open.",
          "1. Select Disable.\n2. Click Save & Next.\n3. Inspect the branding request.",
-         "The request carries disableSessionBackgroundColorAndImage=true, sessionsPageBackgroundColor=null and sessionsPageBackgroundImage=null."),
-        ("Check switching from Image to Color clears the stored image",
+         "The data carries sessionsPageBackgroundType=0, disableSessionBackgroundColorAndImage=true and sessionsPageBackgroundColor=null, and no sessionsPageBackgroundImage file is sent."),
+        ("Check switching from Image to Disable and back keeps the image",
          f"{BRANCH} A portal has a sessions page background image saved.",
-         "1. Select Color, pick a colour and click Save & Next.\n2. Reopen the Branding step.",
-         "Color is selected with the saved colour, and selecting Image shows an empty drop zone because the old image was cleared (sessionsPageBackgroundImage=null was sent)."),
-        ("Check switching from Color to Image clears the stored colour",
-         f"{BRANCH} A portal has a sessions page background colour saved.",
-         "1. Select Image, upload an image and click Save & Next.\n2. Reopen the Branding step.",
-         "Image is selected with the uploaded image previewed, and the request sent sessionsPageBackgroundColor=null."),
-        ("Check a saved colour reopens with Color selected",
-         f"{BRANCH} A portal has a sessions page background colour saved.",
-         "1. Reload and open the Branding step.",
-         "Color is selected and the colour field shows the saved value."),
+         "1. Select Disable.\n2. Select Image again before saving.",
+         "The previously saved image is still previewed in the drop zone and can be saved without uploading it again."),
+        ("Check a legacy colour portal can be switched to Image",
+         f"{BRANCH} A portal saved before Color was removed has sessionsPageBackgroundType=1 and a colour stored; browser network tab is open.",
+         "1. Open the Branding step.\n2. Select Image, upload a valid image and click Save & Next.\n3. Inspect the branding request.",
+         "The request carries sessionsPageBackgroundType=2, the image file and sessionsPageBackgroundColor=null, so the stored colour is cleared."),
+        ("Check a portal saved with a background colour opens as Disable",
+         f"{BRANCH} A portal saved before Color was removed has sessionsPageBackgroundType=1 and a colour stored.",
+         "1. Open the Branding step.",
+         "Disable is selected; the colour is not shown anywhere and saving sends sessionsPageBackgroundType=0."),
+        ("Check a portal with only a stored colour and no type opens as Disable",
+         f"{BRANCH} A portal's branding has a sessionsPageBackgroundColor, no sessionsPageBackgroundType and no image.",
+         "1. Open the Branding step.",
+         "Disable is selected."),
         ("Check a saved image reopens with Image selected",
          f"{BRANCH} A portal has a sessions page background image saved.",
          "1. Reload and open the Branding step.",
          "Image is selected and the saved image is previewed with its name and size."),
-        ("Check the disable flag reopens as Disable even with a stored colour",
-         f"{BRANCH} A portal's branding has disableSessionBackgroundColorAndImage=true and a sessionsPageBackgroundColor still stored.",
+        ("Check the disable flag reopens as Disable even with a stored image",
+         f"{BRANCH} A portal's branding has no sessionsPageBackgroundType, disableSessionBackgroundColorAndImage=true and a sessionsPageBackgroundImage still stored.",
          "1. Open the Branding step.",
-         "Disable is selected; the disable flag takes priority over the stored colour or image."),
+         "Disable is selected; the disable flag takes priority over the stored image."),
+        ("Check an image with no saved type reopens as Image",
+         f"{BRANCH} A portal's branding has a sessionsPageBackgroundImage, no sessionsPageBackgroundType and the disable flag false.",
+         "1. Open the Branding step.",
+         "Image is selected and the stored image is previewed."),
         ("Check an existing portal with no sessions background opens as Disable",
          f"{BRANCH} A portal saved before this feature, with no sessions background values.",
          "1. Open the Branding step.",
@@ -85,33 +103,46 @@ CASES = {
         ("Check an unchanged sessions page background image is not re-uploaded",
          f"{BRANCH} A portal has a sessions page background image saved; browser network tab is open.",
          "1. Keep Image selected and change only a brand colour.\n2. Click Save & Next.",
-         "No sessionsPageBackgroundImage file is sent, the request does not null the image, and the saved image stays in place."),
+         "No sessionsPageBackgroundImage file is sent, the data still carries sessionsPageBackgroundType=2, and the saved image stays in place."),
         ("Check a sessions page background image over 1 MB is rejected",
          f"{BRANCH} Image is selected under Sessions Page Background.",
          "1. Drop an image larger than 1 MB onto the drop zone.",
          "The toast 'The file you have upload exceeds the maximum size limit' is shown and no preview is added."),
         ("Check the selection is kept when returning to Branding before saving",
          f"{BRANCH} The Branding step is open.",
-         "1. Select Color and pick a colour.\n2. Move to the next step with Save & Next, then go back to Branding.",
-         "Color is still selected with the chosen colour."),
+         "1. Select Image and upload a valid image.\n2. Move to the next step with Save & Next, then go back to Branding.",
+         "Image is still selected with the uploaded image previewed."),
         ("Check the chosen sessions background shows on the portal",
          f"{BRANCH} The portal side runs branch session-bg-redesign.",
-         "1. Save the sessions page background as Color, publish, and open a webcast page on the portal.\n2. Repeat with Image, then with Disable.",
-         "The portal webcast page shows the colour, then the image, then no background, matching each saved option."),
+         "1. Save the sessions page background as Image, publish, and open a webcast page on the portal.\n2. Switch to Disable, save and reload the webcast page.",
+         "The portal webcast page shows the image, then no background after switching to Disable."),
     ],
 
     ("Create Portal", "Branding", "Sessions Page Background", "UI"): [
         ("Check the sessions page background option group styling",
          f"{BRANCH} The Branding step is open.",
          "1. Inspect the Sessions Page Background field.",
-         "The options render as a solid button group in the order Disable, Color, Image, matching the login page background option group, and Dark mode sits below as its own field."),
-        ("Check the sessions page background colour field",
-         f"{BRANCH} Color is selected under Sessions Page Background.",
-         "1. Inspect the colour field.",
-         "It is labelled 'Background colour', nested under the option group, with the same picker and hex input as the login background colour."),
+         "The options render as a solid button group in the order Image, Disable, matching the login page background option group, and Dark mode sits below as its own field."),
+        ("Check no colour field is shown under Sessions Page Background",
+         f"{BRANCH} The Branding step is open.",
+         "1. Select Image, then Disable.",
+         "Neither option shows a colour picker or hex input under the option group."),
         ("Check the Required error styling",
          f"{BRANCH} The 'Required' error is shown for the sessions page background image.",
          "1. Inspect the message.",
          "'Required' is shown in the branding error style directly under the drop zone."),
     ],
+}
+
+# New title -> title it replaces in the same section. The sync updates the old case
+# in place (keeping its ID and history) when the new title is not in TestRail yet.
+RENAMES = {
+    "Check the Color option is no longer offered": "Check selecting Color shows the colour picker",
+    "Check the Required error clears when switching to Disable": "Check the Required error clears when switching option",
+    "Check switching from Image to Disable and back keeps the image": "Check switching from Image to Color clears the stored image",
+    "Check a legacy colour portal can be switched to Image": "Check switching from Color to Image clears the stored colour",
+    "Check a portal saved with a background colour opens as Disable": "Check saving a sessions page background colour",
+    "Check a portal with only a stored colour and no type opens as Disable": "Check a saved colour reopens with Color selected",
+    "Check the disable flag reopens as Disable even with a stored image": "Check the disable flag reopens as Disable even with a stored colour",
+    "Check no colour field is shown under Sessions Page Background": "Check the sessions page background colour field",
 }

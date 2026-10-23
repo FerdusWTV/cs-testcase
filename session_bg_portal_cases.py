@@ -46,8 +46,8 @@ CASES = {
          "1. Open a session's webcast page.",
          "The image is shown; with only a colour stored the colour is shown, and with neither there is no background."),
         ("Check switching the background in admin updates the portal",
-         f"{BRANCH} Admin runs branch session-bg-new; a portal is saved with a sessions page background image.",
-         "1. In admin Branding, switch Sessions Page Background to Color, pick a colour and save.\n2. Reload the portal webcast page.",
-         "The webcast page now shows the colour, not the old image."),
+         f"{BRANCH} Admin runs develop (PR #967 or later); a portal is saved with a sessions page background image.",
+         "1. In admin Branding, switch Sessions Page Background to Disable and save.\n2. Reload the portal webcast page.",
+         "The webcast page now shows no background, not the old image. (Admin no longer offers Color since 11d28618; type 1 only comes from portals saved before that.)"),
     ],
 }

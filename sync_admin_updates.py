@@ -72,6 +72,10 @@ def main():
     args = parser.parse_args()
     module = importlib.import_module(args.cases)
     CASES, SUITE_ID = module.CASES, module.SUITE_ID
+    # Optional {new title: old title}: retitle an existing case instead of
+    # creating a new one beside it.
+    RENAMES = {new.strip().lower(): old.strip().lower()
+               for new, old in getattr(module, "RENAMES", {}).items()}
 
     client = TestRailClient()
     total = sum(len(v) for v in CASES.values())
@@ -99,14 +103,19 @@ def main():
                 "custom_steps": to_html(steps),
                 "custom_expected": to_html(expected),
             }
-            existing = existing_cases.get((section_id, title.strip().lower()))
+            key = title.strip().lower()
+            existing = existing_cases.get((section_id, key))
+            if not existing and key in RENAMES:
+                existing = existing_cases.get((section_id, RENAMES[key]))
             if existing:
                 updated += 1
+                old_title = existing.get("title", "").strip()
+                renamed = "" if old_title.lower() == key else f"  (was: {old_title})"
                 if args.dry_run:
-                    print(f"  ~ update   {label} :: {title}")
+                    print(f"  ~ update   {label} :: {title}{renamed}")
                 else:
                     client.update_case(existing["id"], title=title, **fields)
-                    print(f"  ~ update   {label} :: {title} (case {existing['id']})")
+                    print(f"  ~ update   {label} :: {title}{renamed} (case {existing['id']})")
             else:
                 created += 1
                 if args.dry_run:
